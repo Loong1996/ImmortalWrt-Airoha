@@ -1,6 +1,6 @@
 # 跟进上游：漂移检查怎么用
 
-> 适用于 `master-airoha` 线——现在唯一维护的线，见 [源码分支](branches.md)。
+> 适用于 [`main-airoha-1.2.0` 开发分支](branches.md)。
 
 ## 先讲清楚为什么需要这一套
 
@@ -70,7 +70,7 @@ uboot-airoha（`quilt-check` 要求源码目录是用 quilt 解包的，而正�
 带 `upstream-drift` 标签的常开 issue（只保留一个，不会每周刷新一条）。上游没动就
 自动关掉。
 
-**它不会自动改 `upstream.lock`。** 自动 bump 等于没有基线。
+**它不会自动改 `upstream.lock`。** `UPSTREAM_COMMIT` 记录已合入的上游提交，`VERIFIED_UPSTREAM_COMMIT` 记录上次实机验证的提交。两者不同时，报告同时列出两条基线，仍从已验证的提交开始计算差异。
 
 报告长这样：
 
@@ -79,7 +79,7 @@ uboot-airoha（`quilt-check` 要求源码目录是用 quilt 解包的，而正�
 ============
   已验证基线 db5c5de56a4c  2026-08-28
   当前 tip   1aa8ac8d88df  2026-09-04
-  相差       85 个提交
+  距已验证基线 85 个提交
 
 ── common ── 6 处变化
     D	target/linux/airoha/patches-6.18/801-01-net-phy-add-PHY_DETACH_NO_HW_RESET-PHY-flag.patch
@@ -98,12 +98,12 @@ uboot-airoha（`quilt-check` 要求源码目录是用 quilt 解包的，而正�
 ./scripts/check-drift.sh watch
 
 # 已经有源码树的话直接用它，更快
-./scripts/check-drift.sh watch -o ../openwrt-master-airoha
-./scripts/check-drift.sh versions -o ../openwrt-master-airoha
+./scripts/check-drift.sh watch -o ../openwrt-main-airoha-1.2.0
+./scripts/check-drift.sh versions -o ../openwrt-main-airoha-1.2.0
 
 # 这两项要先编译过
-./scripts/check-drift.sh refresh -o ../openwrt-master-airoha
-./scripts/check-drift.sh dtb     -o ../openwrt-master-airoha
+./scripts/check-drift.sh refresh -o ../openwrt-main-airoha-1.2.0
+./scripts/check-drift.sh dtb     -o ../openwrt-main-airoha-1.2.0
 ```
 
 退出码：`0` 无漂移，`1` 有漂移，`2` 用法或环境错误。
@@ -114,20 +114,18 @@ uboot-airoha（`quilt-check` 要求源码目录是用 quilt 解包的，而正�
 cd ../immortalwrt
 git remote add upstream https://github.com/immortalwrt/immortalwrt.git   # 只需一次
 git fetch upstream master
-git checkout master-airoha
-git rebase upstream/master
+git switch main-airoha-1.2.0
+git merge upstream/master
 ```
 
 然后：
 
-1. **rebase 报的冲突照常解决**——那是「上游改了 ∩ 我也改了」，只有 6 个文件会落在
-   这一类（见 [源码分支](branches.md)）
-2. **看这周的漂移报告**——那是 rebase 不会告诉你的部分，逐条判断有没有影响
+1. **解决合并冲突**，确认提交后，将本次合入的上游提交和日期写入 `upstream.lock` 的 `UPSTREAM_COMMIT` 和 `UPSTREAM_DATE`。
+2. **查看漂移报告**，逐条确认上游依赖的变化对各机型的影响。
 3. **编译**，看 CI 的 `dtb` 警告；这一次值得把「补丁偏移检查」也勾上
 4. **实机刷一遍**。前面三步只能保证「上游动了什么你都知道」，不能保证刷上去有网。
    这一步任何方案都省不掉
-5. 都过了，再手工更新 `upstream.lock` 的 `UPSTREAM_COMMIT` 与 `UPSTREAM_DATE`，
-   连同 `golden/` 里更新过的基准一起提交
+5. 都过了，再把本次实际验证的提交和日期写入 `VERIFIED_UPSTREAM_COMMIT` 和 `VERIFIED_UPSTREAM_DATE`，连同审核过的 `golden/` 变更一起提交。
 
 **节奏建议：小步、定期。** 25.12 那次栽跟头，一半原因是一跳跨过了上游 13 个
 airoha 重构补丁。每月一次、每次的漂移清单短到能读完，比半年一次强得多。

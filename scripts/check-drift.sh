@@ -8,7 +8,7 @@
 # 日志里一个报错都没有」就是这么来的（见 docs/branches.md）。
 #
 # 子命令
-#   watch     upstream.lock 里 pin 的提交 → 上游当前 tip，落在 watch/*.list
+#   watch     upstream.lock 里的实机验证基线 → 上游当前 tip，落在 watch/*.list
 #             上的改动全部列出。只读 git，不需要源码树，不需要编译。
 #   versions  源码树里的 U-Boot 与内核版本 vs upstream.lock 的预期值
 #   refresh   在已编译的源码树里跑 quilt refresh，看本项目的补丁有没有被
@@ -18,10 +18,10 @@
 #
 # 用法
 #   ./scripts/check-drift.sh watch
-#   ./scripts/check-drift.sh watch -o ../openwrt-master-airoha
-#   ./scripts/check-drift.sh versions -o ../openwrt-master-airoha
-#   ./scripts/check-drift.sh refresh  -o ../openwrt-master-airoha
-#   ./scripts/check-drift.sh dtb      -o ../openwrt-master-airoha
+#   ./scripts/check-drift.sh watch -o ../openwrt-main-airoha-1.2.0
+#   ./scripts/check-drift.sh versions -o ../openwrt-main-airoha-1.2.0
+#   ./scripts/check-drift.sh refresh  -o ../openwrt-main-airoha-1.2.0
+#   ./scripts/check-drift.sh dtb      -o ../openwrt-main-airoha-1.2.0
 #
 # 退出码：0 无漂移；1 有漂移（CI 据此开 issue）；2 用法或环境错误
 
@@ -94,22 +94,29 @@ ensure_repo() {
 
 cmd_watch() {
     local repo tip n_total=0 rc=0
+    local verified="${VERIFIED_UPSTREAM_COMMIT:-$UPSTREAM_COMMIT}"
+    local verified_date="${VERIFIED_UPSTREAM_DATE:-${UPSTREAM_DATE:-}}"
     repo="$(ensure_repo)" || die "无法访问上游仓库 $UPSTREAM_REPO"
     tip="$(git -C "$repo" rev-parse _drift_upstream/"$UPSTREAM_BRANCH")"
 
-    if ! git -C "$repo" cat-file -e "$UPSTREAM_COMMIT^{commit}" 2>/dev/null; then
-        die "pin 的提交 $UPSTREAM_COMMIT 在上游仓库里找不到（被 force-push 了？）"
-    fi
+    local commit
+    for commit in "$verified" "$UPSTREAM_COMMIT"; do
+        git -C "$repo" cat-file -e "$commit^{commit}" 2>/dev/null \
+            || die "上游仓库中找不到基线提交 $commit"
+    done
 
     local ahead
-    ahead="$(git -C "$repo" rev-list --count "$UPSTREAM_COMMIT".."$tip")"
+    ahead="$(git -C "$repo" rev-list --count "$verified".."$tip")"
 
     echo "上游漂移报告"
     echo "============"
     echo "  上游仓库  $UPSTREAM_REPO ($UPSTREAM_BRANCH)"
-    echo "  已验证基线 ${UPSTREAM_COMMIT:0:12}  ${UPSTREAM_DATE:-}"
+    echo "  已验证基线 ${verified:0:12}  $verified_date"
+    if [ "$verified" != "$UPSTREAM_COMMIT" ]; then
+        echo "  已合入基线 ${UPSTREAM_COMMIT:0:12}  ${UPSTREAM_DATE:-}（待实机验证）"
+    fi
     echo "  当前 tip   ${tip:0:12}  $(git -C "$repo" log -1 --format=%ad --date=short "$tip")"
-    echo "  相差       $ahead 个提交"
+    echo "  距已验证基线 $ahead 个提交"
     echo
 
     if [ "$ahead" = "0" ]; then
@@ -117,14 +124,17 @@ cmd_watch() {
         return 0
     fi
 
-    local list name paths out
+    local list name paths out entry
     for list in "$WATCH_DIR"/*.list; do
         [ -e "$list" ] || continue
         name="$(basename "$list" .list)"
-        mapfile -t paths < <(read_list "$list")
+        paths=()
+        while IFS= read -r entry; do
+            paths+=("$entry")
+        done < <(read_list "$list")
         [ "${#paths[@]}" -gt 0 ] || continue
 
-        out="$(git -C "$repo" diff --name-status "$UPSTREAM_COMMIT" "$tip" -- "${paths[@]}")"
+        out="$(git -C "$repo" diff --name-status "$verified" "$tip" -- "${paths[@]}")"
         if [ -z "$out" ]; then
             echo "── $name ── 无变化"
         else
@@ -141,7 +151,7 @@ cmd_watch() {
     if [ "$rc" = "0" ]; then
         echo "盯梢清单上的路径都没动过。"
     else
-        echo "共 $n_total 处变化。列出不等于坏了 —— 是「rebase 之前该看一眼这些地方」。"
+        echo "相对已验证基线共 $n_total 处变化，请检查这些改动对设备的影响。"
         echo "重点看 D（删除）与 R（改名）：那是我依赖的东西没了或搬走了。"
     fi
     return $rc
