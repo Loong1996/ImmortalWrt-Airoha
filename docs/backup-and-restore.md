@@ -217,6 +217,24 @@ dd if=/dev/mtd7 bs=128k | nc 192.168.1.100 5555
 
 先用 `busybox --list | tr ' ' '\n' | grep -E '^(nc|tftp|wget)$'` 确认可用工具。`tftp` 走 UDP 传大文件不可靠，不推荐。
 
+### XG-040G-MD / MF / TF：从整片备份里取出 `bosa` 和 `ri`
+
+原厂 `bosa`（光模块校准）在 `0x51c0000`，`ri`（MAC、序列号）在 `0x5200000`，各 256 KiB。编程器整片（`0x0-0x10000000`，256 MiB）和 `dd` 出来的 `all_flash`（235.625 MiB）都是线性数据区，偏移一样，末尾多出来的那截原厂不用。
+
+`scripts/extract-bosa-ri.py` 先看这两个偏移，对不上再按内容搜（`bosa` 开头 `aa 55` + `ECONET`，`ri` 在 `+0x30` 处有 `XG-040G`），已经转成 `ubi` 布局的备份则重建同名 UBI 卷。
+
+```sh
+python3 scripts/extract-bosa-ri.py all_flash.bin                 # 只检查，打印来源、型号、打码后的 MAC
+python3 scripts/extract-bosa-ri.py all_flash.bin -o out/         # 写出 out/bosa.bin 和 out/ri.bin
+python3 scripts/extract-bosa-ri.py dump.bin --bosa bosa.bin --ri ri.bin
+```
+
+两个文件都是 `0x40000` 字节，在网页 U-Boot 的「按卷写入」里分别写进 `bosa`、`ri` 卷。重启后串口应有 `MAC … from ri volume`。MAC 默认打码中间两字节，要看全的加 `--show-mac`。
+
+* **偏移对不上**：用 `--bosa-off` / `--ri-off` 指定擦除块对齐的起点。
+* **带 OOB 的编程器转储**：按 2048+128 自动剥掉再搜。
+* **一处都找不到、整片几乎都是 UBI 头**：原厂 `bosa`/`ri` 是 UBI 之外的裸分区，挂载覆盖整片的 `ubi` 时会被擦掉。要找转换之前的备份；已经转存过的，用网页 U-Boot「备份下载」直接导出这两个卷。
+
 ### ZN504XG-D：从整片备份里取出 `reservearea`
 
 上面的分区表是 XG-040G-MD 的。ZN504XG-D 的出厂数据（MAC、PON 序列号、光模块校准）在原厂的 `reservearea` 分区里，刷机后要把它写进 `factory` 卷（`0x240000` 字节）。难点是**整片备份里看不出它从哪开始**：原厂内核开机时才排分区，排的时候还跳过坏块，每台机器可能不一样。
