@@ -161,12 +161,12 @@ var OFFICIAL_PREFIX = "official:";
 var FEEDS = ["base", "luci", "packages", "routing", "telephony"];
 var OFFICIAL = {
   // 滚动地址，不带具体小版本号，免得哪天过期。MD 与 MF 同一架构，共用一份。
-  "master-airoha":
+  "main-airoha-1.2.0":
     "https://downloads.immortalwrt.org/snapshots/packages/aarch64_cortex-a53/"
 };
 var OPTIONS = [
-  { v: "master-airoha", t: "master-airoha（编译索引，MD / MF 共用）" },
-  { v: OFFICIAL_PREFIX + "master-airoha", t: "官方索引 · snapshots（仅名字与版本）" }
+  { v: "main-airoha-1.2.0", t: "main-airoha-1.2.0（编译索引，MD / MF 共用）" },
+  { v: OFFICIAL_PREFIX + "main-airoha-1.2.0", t: "官方索引 · snapshots（仅名字与版本）" }
 ];
 var MAX_FLAT = 400;   // 搜索结果一次最多渲染多少条，防止上千 DOM 拖垮手机
 var MAX_REV = 40;     // 反向依赖最多列几个（libc 这种会有上千个）

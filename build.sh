@@ -2,10 +2,10 @@
 #
 # XG-040G-MD 本地编译脚本
 #
-# 参数与 .github/workflows/xg-040g-md-immortalwrt.yml 的 Run workflow 输入一一对应，
+# 参数与 .github/workflows/immortalwrt-airoha.yml 的 Run workflow 输入一一对应，
 # 目的是让本地编译和 CI 编出同样的固件。用法见 docs/local-build.md。
 #
-#   ./build.sh                                  # master 线 + ubi 变体
+#   ./build.sh                                  # main-airoha-1.2.0 + ubi 变体
 #   ./build.sh -v stock                         # 换设备变体
 #   ./build.sh -D xg-040g-mf                    # 换机型
 #   ./build.sh -p "luci-app-passwall -luci-app-ttyd"   # 选包页生成的那串
@@ -23,7 +23,7 @@ REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_URL="https://github.com/Loong1996/immortalwrt.git"
 
 # 默认值与 workflow 的 workflow_dispatch 默认输入保持一致
-BRANCH="master-airoha"
+BRANCH="main-airoha-1.2.0"
 VARIANT="ubi"
 DEVICE="xg-040g-md"
 DRAM_SIZE="auto"
@@ -68,7 +68,7 @@ usage() {
     cat <<'EOF'
 用法: ./build.sh [选项]
 
-  -b, --branch <分支>     源码分支，默认 master-airoha（唯一维护的线）
+  -b, --branch <分支>     源码分支，默认 main-airoha-1.2.0
   -v, --variant <变体>    设备变体 ubi|stock，默认 ubi
   -D, --device <机型>     xg-040g-md|xg-040g-mf|xg-040g-tf|zn504xg-d|hg5382a，默认 xg-040g-md
   -d, --dram <容量>       内存容量 auto|512M|1G|2G，默认 auto（自适应）
@@ -162,7 +162,7 @@ fi
 # ---------------------------------------------------------- 分支与变体映射
 
 # 与 workflow「生成变量」一步一致：机型决定子目标与配置文件，变体决定设备符号
-[ "$BRANCH" = "master-airoha" ] || warn "只维护 master-airoha，分支 $BRANCH 按同样的机型/变体规则处理"
+[ "$BRANCH" = "main-airoha-1.2.0" ] || warn "当前选择 $BRANCH，沿用 main-airoha-1.2.0 的机型和变体规则"
 case "$DEVICE" in
     xg-040g-md)
         DEVICE_SUBTARGET="an7581"

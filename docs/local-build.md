@@ -2,7 +2,7 @@
 
 不走 GitHub Actions，在自己的机器上编出同样的固件。
 
-`.github/workflows/xg-040g-md-immortalwrt.yml` 里除了「合并磁盘」「缓存工具链」「发 Release」这三件 CI 专属的事，其余步骤都是标准的 OpenWrt 源码树操作，本地可以完整复现。
+`.github/workflows/immortalwrt-airoha.yml` 里除了「合并磁盘」「缓存工具链」「发 Release」这三件 CI 专属的事，其余步骤都是标准的 OpenWrt 源码树操作，本地可以完整复现。
 
 **什么时候值得这么做**：需要反复改内核补丁、调 DTS、抓 `V=s` 完整日志时。CI 每次都是冷启动，改一行也要重编一两个小时；本地第二次起走增量，通常几分钟。像 [USB2 口带不动 USB3 U 盘](usb2-port-issue.md) 这类要反复试补丁的问题，本地编译基本是必需的。
 
@@ -58,7 +58,7 @@
 
 ## 三、完整步骤
 
-以默认组合 `master-airoha` + `xg-040g-md` + `ubi` 变体为例。**全程不要用 root 用户** —— OpenWrt 构建系统会直接拒绝执行。
+以默认组合 `main-airoha-1.2.0` + `xg-040g-md` + `ubi` 变体为例。**全程不要用 root 用户** —— OpenWrt 构建系统会直接拒绝执行。
 
 > 💡 **这一章的全部步骤已封装成仓库根目录的 [`build.sh`](../build.sh)。** 装好第 1 步的依赖后：
 >
@@ -76,7 +76,7 @@
 >
 > | 脚本参数 | workflow 输入 | 默认 |
 > | --- | --- | --- |
-> | `-b, --branch` | — | `master-airoha`（唯一维护的线） |
+> | `-b, --branch` | — | `main-airoha-1.2.0` |
 > | `-v, --variant` | —（CI 固定 `ubi`；本地可选 `ubi` / `stock`） | `ubi` |
 > | `-D, --device` | 机型 `xg-040g-md` / `xg-040g-mf` | `xg-040g-md` |
 > | `-d, --dram` | 内存容量 | `auto` |
@@ -116,13 +116,13 @@ sudo apt install -y build-essential clang flex bison g++ gawk \
 ```bash
 mkdir -p ~/build && cd ~/build
 git clone https://github.com/Loong1996/ImmortalWrt-Airoha.git
-git clone https://github.com/Loong1996/immortalwrt.git -b master-airoha openwrt
+git clone https://github.com/Loong1996/immortalwrt.git -b main-airoha-1.2.0 openwrt
 cd openwrt
 ```
 
 机型支持与 U-Boot 补丁都在源码分支里，不需要再拷任何补丁。
 
-只维护 `master-airoha` 一条线，见[源码分支与跟进上游](branches.md)。
+也可以用 `-b` 指定源码分支，见[源码分支与跟进上游](branches.md)。
 
 ### 3. feeds
 
@@ -241,13 +241,13 @@ ls bin/targets/airoha/an7581/        # MD；MF 在 an7583/
 mkdir -p ~/Downloads/xg040g && cd ~/Downloads/xg040g
 
 # 整个产物目录，断线可续传（-P）；MF 把 an7581 换成 an7583
-rsync -avP -e 'ssh -p PORT' 'user@HOST:~/build/openwrt-master-airoha/bin/targets/airoha/an7581/' an7581/
+rsync -avP -e 'ssh -p PORT' 'user@HOST:~/build/openwrt-main-airoha-1.2.0/bin/targets/airoha/an7581/' an7581/
 
 # 只要某几个文件：通配符放在引号里，让远端展开
-rsync -avP -e 'ssh -p PORT' 'user@HOST:~/build/openwrt-master-airoha/bin/targets/airoha/an7581/*xg-040g-md-ubi-*' .
+rsync -avP -e 'ssh -p PORT' 'user@HOST:~/build/openwrt-main-airoha-1.2.0/bin/targets/airoha/an7581/*xg-040g-md-ubi-*' .
 
 # 没有 rsync 就 scp，断了得重来
-scp -P PORT 'user@HOST:~/build/openwrt-master-airoha/bin/targets/airoha/an7581/*xg-040g-md-ubi-*' .
+scp -P PORT 'user@HOST:~/build/openwrt-main-airoha-1.2.0/bin/targets/airoha/an7581/*xg-040g-md-ubi-*' .
 ```
 
 目录里的 `sha256sums` 一起拉下来，`sha256sum -c --ignore-missing sha256sums` 能确认外网传输没出错（macOS 用 `shasum -a 256 -c`）。
@@ -256,7 +256,7 @@ scp -P PORT 'user@HOST:~/build/openwrt-master-airoha/bin/targets/airoha/an7581/*
 
 ### MD 与 MF 共用一个源码树
 
-两款机器同属 `airoha`、同一 CPU 架构（`aarch64_cortex-a53`），只是子目标不同，所以 `build.sh -D xg-040g-mf` 用的是同一个 `openwrt-master-airoha`，编完 MD 再编 MF 复用得很多：
+两款机器同属 `airoha`、同一 CPU 架构（`aarch64_cortex-a53`），只是子目标不同，所以 `build.sh -D xg-040g-mf` 用的是同一个 `openwrt-main-airoha-1.2.0`，编完 MD 再编 MF 复用得很多：
 
 | | MD 编完后再编 MF |
 | --- | --- |
@@ -320,9 +320,9 @@ fatal: Not possible to fast-forward, aborting.
 **远端把几个提交合并成一个之后**（0.2.0 那次就是把 5 个提交并进了一个），`git cherry` 认不出被合并过的内容，会把它们列成「本地有远端没有的提交」而停下。确认那些就是被并掉的提交后，手工对齐一次：
 
 ```bash
-cd ~/build/openwrt-master-airoha
+cd ~/build/openwrt-main-airoha-1.2.0
 git branch backup-$(date +%Y%m%d) HEAD          # 保险，随时可删
-git fetch origin master-airoha && git reset --hard origin/master-airoha
+git fetch origin main-airoha-1.2.0 && git reset --hard origin/main-airoha-1.2.0
 ```
 
 脚本每次编译都会往 `banner` / `openwrt_release` / `os-release` 三个模板里写作者信息，更新前会先把它们还原，不会被自己的产物拦住；「工作区有未提交的修改」里列出的只会是你自己的改动。

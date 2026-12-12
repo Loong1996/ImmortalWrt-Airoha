@@ -27,7 +27,7 @@ on:
 
 env:
   REPO_URL: https://github.com/Loong1996/immortalwrt.git
-  REPO_BRANCH: master-airoha
+  REPO_BRANCH: main-airoha-1.2.0
   TZ: Asia/Shanghai
 
 jobs:

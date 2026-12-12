@@ -2,15 +2,15 @@ name: ImmortalWrt-Airoha
 
 # 让 Actions 列表直接显示本次选了什么，省得点进去翻日志里的 env 块。
 # 必须写成一行：折叠标量会把缩进更深的续行当字面量，在 ${{ }} 中间插进换行。
-run-name: "${{ inputs.device == 'all' && '全部机型' || inputs.device == 'xg-040g-mf' && 'XG-040G-MF' || inputs.device == 'xg-040g-tf' && 'XG-040G-TF' || inputs.device == 'zn504xg-d' && 'ZN504XG-D' || inputs.device == 'hg5382a' && 'HG5382A' || 'XG-040G-MD' }} · ${{ inputs.repo_branch || 'master-airoha' }} · ${{ inputs.dram_size == 'auto' && '自适应内存' || inputs.dram_size }} · ubi${{ inputs.extra_packages != '' && ' · 有附加包' || '' }}${{ inputs.pkg_versions != '' && ' · 指定版本' || '' }}${{ inputs.release == 'prerelease' && ' · pre-release' || inputs.release == 'artifact' && ' · 不发布' || '' }}"
+run-name: "${{ inputs.device == 'all' && '全部机型' || inputs.device == 'xg-040g-mf' && 'XG-040G-MF' || inputs.device == 'xg-040g-tf' && 'XG-040G-TF' || inputs.device == 'zn504xg-d' && 'ZN504XG-D' || inputs.device == 'hg5382a' && 'HG5382A' || 'XG-040G-MD' }} · ${{ inputs.repo_branch || 'main-airoha-1.2.0' }} · ${{ inputs.dram_size == 'auto' && '自适应内存' || inputs.dram_size }} · ubi${{ inputs.extra_packages != '' && ' · 有附加包' || '' }}${{ inputs.pkg_versions != '' && ' · 指定版本' || '' }}${{ inputs.release == 'prerelease' && ' · pre-release' || inputs.release == 'artifact' && ' · 不发布' || '' }}"
 
 on:
   workflow_dispatch:
     inputs:
       repo_branch:
-        description: '源码分支（Loong1996/immortalwrt）。留空即 master-airoha；填别的分支只作测试，默认只传 Artifact、不更新选包索引'
+        description: '源码分支（Loong1996/immortalwrt）。默认 main-airoha-1.2.0，可填其他分支进行测试。'
         required: false
-        default: 'master-airoha'
+        default: 'main-airoha-1.2.0'
         type: string
       device:
         description: '机型（默认 all：五个机型各起一个 job 并行编，统一使用 ubi 布局）'
@@ -69,8 +69,8 @@ env:
   EXTRA_PACKAGES: ${{ github.event.inputs.extra_packages }}
   PKG_VERSIONS: ${{ github.event.inputs.pkg_versions }}
   REPO_URL: https://github.com/Loong1996/immortalwrt.git
-  # 只维护 master-airoha 这一条线；输入留空时用它，填别的分支只作测试
-  REPO_BRANCH: ${{ github.event.inputs.repo_branch || 'master-airoha' }}
+  # 1.2.0 开发分支默认构建同名源码分支，手动指定的分支优先。
+  REPO_BRANCH: ${{ github.event.inputs.repo_branch || 'main-airoha-1.2.0' }}
   DEVICE_TARGET: airoha
   # 默认值；由 Generate Variables 按机型覆写（MF 是 an7583）
   DEVICE_SUBTARGET: an7581
@@ -668,7 +668,6 @@ jobs:
         echo "FILE_DATE=$(date +"%Y.%m.%d")" >> $GITHUB_ENV
 
     - name: DTB Baseline Check(设备树基准比对)
-      # 只对整理后的 master-airoha 线跑；老分支不受影响。
       # 只读 build_dir，不动源码树，因此每次编译都跑。
       # 刻意不 fail 整个流程 —— 这是「提醒去看」，不是「构建坏了」。
       if: steps.compile.outputs.status == 'success'
