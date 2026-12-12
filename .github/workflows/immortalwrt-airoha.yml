@@ -677,7 +677,7 @@ jobs:
         # 抓「dts 编得过、刷进去没网、日志无声」那一类
         #（25.12 线的 pcs -> pcs-handle 就是这么漏过去的）
         if ! bash "$GITHUB_WORKSPACE/scripts/check-drift.sh" dtb -o "$OPENWRT_PATH" > dtb.log 2>&1; then
-          echo "::warning::dtb 与 golden 基准不一致，详见下方"
+          echo "::warning::设备树基准检查未通过，具体原因见下方 dtb.log"
         fi
         cat dtb.log
 

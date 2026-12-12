@@ -306,7 +306,10 @@ cmd_dtb() {
     local dtb name cur
     while IFS= read -r dtb; do
         name="$(basename "$dtb" .dtb)"
-        case "$name" in *xg-040g*) ;; *) continue ;; esac
+        case "$name" in
+            *xg-040g*|*hg5382a*|*zn504xg-d*) ;;
+            *) continue ;;
+        esac
         found=1
         cur="$(mktemp)"
         # -s 排序节点与属性，消除编译顺序带来的无意义差异
@@ -325,7 +328,7 @@ cmd_dtb() {
         rm -f "$cur"
     done < <(find "$SRC_DIR/build_dir" -name '*.dtb' -type f 2>/dev/null)
 
-    [ "$found" = "1" ] || { warn "build_dir 里没找到 xg-040g 的 dtb，是不是还没编译？"; return 1; }
+    [ "$found" = "1" ] || { warn "build_dir 里没找到 XG-040G、HG5382A 或 ZN504XG-D 的 dtb"; return 1; }
     return $rc
 }
 
