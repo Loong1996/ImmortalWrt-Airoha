@@ -40,7 +40,12 @@ if not os.path.isdir(HTTPD):
 spec = importlib.util.spec_from_file_location(
     'preview', os.path.join(HTTPD, 'preview.py'))
 pv = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(pv)
+# preview.py imports jsmin.py from its own directory.
+sys.path.insert(0, HTTPD)
+try:
+    spec.loader.exec_module(pv)
+finally:
+    sys.path.pop(0)
 
 s = io.open(GUIDE, encoding='utf-8', newline='').read()
 
