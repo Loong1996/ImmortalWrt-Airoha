@@ -83,7 +83,7 @@ env:
 jobs:
   Build:
     name: ${{ matrix.device }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     # 选 all 时每个机型一个 job 并行编；单选时矩阵里只有这一个机型。
     # 一个机型失败不取消其他机型。
     strategy:
